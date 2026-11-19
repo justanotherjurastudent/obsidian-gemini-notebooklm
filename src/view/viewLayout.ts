@@ -136,32 +136,7 @@ export function buildUI(host: NotebookViewHost): void {
 		}
 	});
 
-	// 3. STUDIO ARTIFACT QUICK-BAR (responsive wrapping grid, no clipping)
-	const studioBar = container.createDiv({ cls: 'nlm-studio-bar' });
-	const studioGrid = studioBar.createDiv({ cls: 'nlm-studio-grid' });
-
-	const studioButtons: Array<{ type: ArtifactType; label: string }> = [
-		{ type: 'audio', label: i18n.studioAudio },
-		{ type: 'report', label: i18n.studioReport },
-		{ type: 'quiz', label: i18n.studioQuiz },
-		{ type: 'flashcards', label: i18n.studioFlashcards },
-		{ type: 'mind_map', label: i18n.studioMindmap },
-		{ type: 'slide_deck', label: i18n.studioSlides },
-		{ type: 'infographic', label: i18n.studioInfographic },
-	];
-
-	for (const btnInfo of studioButtons) {
-		const btn = studioGrid.createEl('button', {
-			cls: 'nlm-studio-pill',
-			attr: { 'aria-label': i18n.studioGenerateTooltip(btnInfo.label) },
-		});
-		const ic = btn.createSpan({ cls: 'nlm-studio-pill-icon' });
-		setIcon(ic, iconForArtifactType(btnInfo.type));
-		btn.createSpan({ text: btnInfo.label });
-		btn.addEventListener('click', () => host.openArtifactModal(btnInfo.type));
-	}
-
-	// 3b. COLLAPSIBLE STUDIO ARTIFACTS BROWSER DRAWER
+	// 2b. COLLAPSIBLE STUDIO ARTIFACTS BROWSER DRAWER
 	const studioDrawerSection = container.createDiv({
 		cls: 'nlm-studio-drawer-section',
 	});
@@ -244,6 +219,31 @@ export function buildUI(host: NotebookViewHost): void {
 			toggleStudioDrawer();
 		}
 	});
+
+	// 3. STUDIO ARTIFACT QUICK-BAR (responsive wrapping grid, no clipping)
+	const studioBar = container.createDiv({ cls: 'nlm-studio-bar' });
+	const studioGrid = studioBar.createDiv({ cls: 'nlm-studio-grid' });
+
+	const studioButtons: Array<{ type: ArtifactType; label: string }> = [
+		{ type: 'audio', label: i18n.studioAudio },
+		{ type: 'report', label: i18n.studioReport },
+		{ type: 'quiz', label: i18n.studioQuiz },
+		{ type: 'flashcards', label: i18n.studioFlashcards },
+		{ type: 'mind_map', label: i18n.studioMindmap },
+		{ type: 'slide_deck', label: i18n.studioSlides },
+		{ type: 'infographic', label: i18n.studioInfographic },
+	];
+
+	for (const btnInfo of studioButtons) {
+		const btn = studioGrid.createEl('button', {
+			cls: 'nlm-studio-pill',
+			attr: { 'aria-label': i18n.studioGenerateTooltip(btnInfo.label) },
+		});
+		const ic = btn.createSpan({ cls: 'nlm-studio-pill-icon' });
+		setIcon(ic, iconForArtifactType(btnInfo.type));
+		btn.createSpan({ text: btnInfo.label });
+		btn.addEventListener('click', () => host.openArtifactModal(btnInfo.type));
+	}
 
 	// 4. ACTIVE / COMPLETED ARTIFACT JOBS PANEL
 	host.dom.artifactsContainerEl = container.createDiv({

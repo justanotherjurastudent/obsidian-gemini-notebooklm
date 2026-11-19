@@ -172,9 +172,9 @@ export const EN_STRINGS: TranslationStrings = {
 	modalLanguageDesc: 'BCP-47 language code (e.g. de, en)',
 	modalFocusName: 'Focus / custom instructions (optional)',
 	modalFocusDesc:
-		'What should NotebookLM focus on? (e.g. examples, models, exam preparation)',
+		'Key topics, target audience, tone, or preferred structure (optional)',
 	modalFocusPlaceholder:
-		'e.g. Explain information systems, socio-technical systems, and the shell model using concrete examples...',
+		'e.g. Summarize the key takeaways clearly, include practical examples, and compare the main approaches...',
 	btnStartGeneration: 'Start generation',
 
 	settingsHeadingSetup: 'Prerequisite & setup (Gemini Notebook MCP / nlm)',

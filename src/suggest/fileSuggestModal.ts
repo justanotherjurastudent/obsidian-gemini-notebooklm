@@ -128,6 +128,7 @@ export class ArtifactConfigModal extends Modal {
 	private uiLang: UILanguage;
 	private onSubmit: (options: ArtifactCreateOptions) => void;
 	private folderSuggest: FolderSuggest | null = null;
+	private folderInputEl: HTMLInputElement | null = null;
 
 	constructor(
 		app: App,
@@ -156,12 +157,24 @@ export class ArtifactConfigModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.render();
+		this.render(true);
+		// Defer FolderSuggest until after Modal.open() auto-focuses the first input,
+		// so the folder dropdown doesn't pop open immediately when the modal opens.
+		queueMicrotask(() => {
+			if (!this.contentEl.isConnected) return;
+			if (this.folderInputEl && document.activeElement === this.folderInputEl) {
+				this.folderInputEl.blur();
+			}
+			if (this.folderInputEl && !this.folderSuggest) {
+				this.folderSuggest = new FolderSuggest(this.app, this.folderInputEl);
+			}
+		});
 	}
 
-	private render(): void {
+	private render(deferFolderSuggest = false): void {
 		this.folderSuggest?.close();
 		this.folderSuggest = null;
+		this.folderInputEl = null;
 		const { contentEl } = this;
 		const i18n = t(this.uiLang);
 		contentEl.empty();
@@ -171,26 +184,27 @@ export class ArtifactConfigModal extends Modal {
 			.setName(i18n.modalArtifactTitle)
 			.setHeading();
 
-		let folderInputEl: HTMLInputElement | null = null;
 		new Setting(contentEl)
 			.setName(i18n.modalTargetFolderName)
 			.setDesc(i18n.modalTargetFolderDesc)
 			.addText((text) => {
-				folderInputEl = text.inputEl;
+				this.folderInputEl = text.inputEl;
 				text.setPlaceholder(i18n.modalTargetFolderPlaceholder)
 					.setValue(this.options.targetFolderRel ?? '')
 					.onChange((val) => {
 						this.options.targetFolderRel = sanitizeVaultFolderPath(val);
 					});
-				this.folderSuggest = new FolderSuggest(this.app, text.inputEl);
+				if (!deferFolderSuggest) {
+					this.folderSuggest = new FolderSuggest(this.app, text.inputEl);
+				}
 			})
 			.addExtraButton((btn) => {
 				btn.setIcon('rotate-ccw')
 					.setTooltip(i18n.btnResetToNoteFolder)
 					.onClick(() => {
 						this.options.targetFolderRel = this.defaultFolderRel;
-						if (folderInputEl) {
-							folderInputEl.value = this.defaultFolderRel;
+						if (this.folderInputEl) {
+							this.folderInputEl.value = this.defaultFolderRel;
 						}
 					});
 			});
@@ -348,6 +362,7 @@ export class ArtifactConfigModal extends Modal {
 	onClose(): void {
 		this.folderSuggest?.close();
 		this.folderSuggest = null;
+		this.folderInputEl = null;
 		this.contentEl.empty();
 	}
 }

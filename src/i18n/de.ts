@@ -174,9 +174,9 @@ export const DE_STRINGS: TranslationStrings = {
 	modalLanguageDesc: 'BCP-47 Sprachcode (z. B. de, en)',
 	modalFocusName: 'Fokus / Spezielle Anweisungen (optional)',
 	modalFocusDesc:
-		'Worauf soll besonders eingegangen werden? (z. B. Beispiele, Modelle, Prüfungsfokus)',
+		'Schwerpunkte, Zielgruppe, Stil oder gewünschte Struktur (optional)',
 	modalFocusPlaceholder:
-		'z. B. Erläutere insbesondere Informationssysteme, sozio-technische Systeme und das Schalenmodell anhand von Beispielen...',
+		'z. B. Fasse die Kernaussagen verständlich zusammen, nenne konkrete Praxisbeispiele und vergleiche die wichtigsten Ansätze...',
 	btnStartGeneration: 'Generierung starten',
 
 	settingsHeadingSetup: 'Voraussetzung & Einrichtung (Gemini Notebook MCP / nlm)',
