@@ -81,6 +81,7 @@ export const EN_STRINGS: TranslationStrings = {
 	noticeCopied: 'Response copied to clipboard.',
 	btnInsertIntoNote: 'Insert into note',
 	noticeInsertedIntoNote: (name) => `Inserted into "${name}".`,
+	chatUploading: 'Uploading files...',
 	chatThinking: 'NotebookLM is analyzing your sources...',
 	chipActiveNoteOn: (p) => `Active note included (${p}) – click to mute`,
 	chipActiveNoteOff: 'Active note muted – click to include',

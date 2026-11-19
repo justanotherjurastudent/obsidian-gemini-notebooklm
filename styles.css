@@ -1000,6 +1000,10 @@
 	font-size: 12px;
 }
 
+.nlm-thinking-text.is-entering {
+	animation: nlm-fade-slide-up 0.28s ease-out;
+}
+
 .nlm-thinking-dots {
 	display: inline-flex;
 	align-items: center;
@@ -1420,7 +1424,8 @@
 	.nlm-equalizer span,
 	.nlm-status-spinner,
 	.nlm-chat-bubble,
-	.nlm-thinking-dots span {
+	.nlm-thinking-dots span,
+	.nlm-thinking-text.is-entering {
 		animation: none !important;
 	}
 }

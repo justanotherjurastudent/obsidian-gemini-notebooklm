@@ -28,6 +28,7 @@ export interface NotebookViewState {
 	currentLoadedNotebookId: string | null;
 	isLoadingNotebooks: boolean;
 	isSendingChat: boolean;
+	chatSendPhase: 'idle' | 'uploading' | 'analyzing';
 	uploadQueue: Promise<unknown>;
 	healthStatus: NlmHealthStatus | null;
 }
@@ -51,6 +52,7 @@ export function createViewState(includeActiveNote: boolean): NotebookViewState {
 		currentLoadedNotebookId: null,
 		isLoadingNotebooks: false,
 		isSendingChat: false,
+		chatSendPhase: 'idle',
 		uploadQueue: Promise.resolve(),
 		healthStatus: null,
 	};

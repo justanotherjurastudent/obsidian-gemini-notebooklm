@@ -81,6 +81,7 @@ export const DE_STRINGS: TranslationStrings = {
 	noticeCopied: 'Antwort in die Zwischenablage kopiert.',
 	btnInsertIntoNote: 'In Notiz einfügen',
 	noticeInsertedIntoNote: (name) => `In „${name}“ eingefügt.`,
+	chatUploading: 'Dateien werden hochgeladen...',
 	chatThinking: 'NotebookLM analysiert deine Quellen...',
 	chipActiveNoteOn: (p) => `Aktive Notiz im Kontext (${p}) – Klicken zum Deaktivieren`,
 	chipActiveNoteOff: 'Aktive Notiz ignoriert – Klicken zum Aktivieren',

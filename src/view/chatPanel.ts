@@ -64,6 +64,7 @@ export async function handleSendPrompt(host: NotebookViewHost): Promise<void> {
 
 		// Show the question right away - the vault upload can take a while
 		const uploads = pendingContextUploads(host);
+		state.chatSendPhase = uploads.length > 0 ? 'uploading' : 'analyzing';
 		const userMsg: ChatMessage = {
 			id: `user-${Date.now()}`,
 			role: 'user',
@@ -95,6 +96,9 @@ export async function handleSendPrompt(host: NotebookViewHost): Promise<void> {
 		}
 
 		userMsg.contextFiles = fileNames;
+		if (state.chatSendPhase !== 'analyzing') {
+			transitionToAnalyzingPhase(host);
+		}
 		host.setStatusBanner(i18n.statusQueryingNotebook);
 
 		const queryStartedAt = Date.now();
@@ -136,6 +140,7 @@ export async function handleSendPrompt(host: NotebookViewHost): Promise<void> {
 		await host.plugin.saveSettings();
 
 		state.isSendingChat = false;
+		state.chatSendPhase = 'idle';
 		sendBtnEl.disabled = false;
 		host.setStatusBanner(null);
 		host.renderChatFeed();
@@ -162,6 +167,7 @@ export async function handleSendPrompt(host: NotebookViewHost): Promise<void> {
 	} finally {
 		if (state.isSendingChat) {
 			state.isSendingChat = false;
+			state.chatSendPhase = 'idle';
 			sendBtnEl.disabled = false;
 			host.setStatusBanner(null);
 			host.renderChatFeed();
@@ -289,11 +295,25 @@ export function renderChatFeed(host: NotebookViewHost): void {
 		dots.createSpan();
 		dots.createSpan();
 		dots.createSpan();
+		const isUploading = host.state.chatSendPhase === 'uploading';
 		thinkingBubble.createSpan({
-			text: i18n.chatThinking,
+			text: isUploading ? i18n.chatUploading : i18n.chatThinking,
 			cls: 'nlm-thinking-text',
 		});
 	}
 
 	chatFeedEl.scrollTop = chatFeedEl.scrollHeight;
+}
+
+/** Switches the thinking bubble from upload status to analysis text with an entrance animation. */
+function transitionToAnalyzingPhase(host: NotebookViewHost): void {
+	host.state.chatSendPhase = 'analyzing';
+	const textEl = host.dom.chatFeedEl?.querySelector<HTMLElement>(
+		'.nlm-chat-thinking-bubble .nlm-thinking-text'
+	);
+	if (!textEl) return;
+	textEl.removeClass('is-entering');
+	void textEl.offsetWidth;
+	textEl.textContent = host.i18n.chatThinking;
+	textEl.addClass('is-entering');
 }

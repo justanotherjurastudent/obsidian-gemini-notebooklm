@@ -79,6 +79,7 @@ export interface TranslationStrings {
 	noticeCopied: string;
 	btnInsertIntoNote: string;
 	noticeInsertedIntoNote: (name: string) => string;
+	chatUploading: string;
 	chatThinking: string;
 	chipActiveNoteOn: (path: string) => string;
 	chipActiveNoteOff: string;
