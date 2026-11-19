@@ -93,6 +93,23 @@ export default class NotebookLMPlugin extends Plugin {
 
 		this.addSettingTab(new NotebookLMSettingTab(this.app, this));
 
+		this.registerEvent(
+			this.app.workspace.on('editor-menu', (menu, editor) => {
+				const selectedText = editor.getSelection().trim();
+				if (!selectedText) return;
+
+				const curI18n = t(this.settings.uiLanguage);
+				menu.addItem((item) => {
+					item
+						.setTitle(curI18n.menuExplainSelection)
+						.setIcon(NOTEBOOKLM_ICON_ID)
+						.onClick(() => {
+							void this.openWithExplainPrompt(selectedText);
+						});
+				});
+			})
+		);
+
 		this.app.workspace.onLayoutReady(() => {
 			this.startupTimeoutId = window.setTimeout(() => {
 				this.startupTimeoutId = null;
@@ -134,6 +151,16 @@ export default class NotebookLMPlugin extends Plugin {
 		};
 		appWithSetting.setting?.open?.();
 		appWithSetting.setting?.openTabById?.(this.manifest.id);
+	}
+
+	private async openWithExplainPrompt(selectedText: string): Promise<void> {
+		const curI18n = t(this.settings.uiLanguage);
+		await this.activateView();
+		const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_NOTEBOOKLM);
+		const firstLeaf = leaves[0];
+		if (firstLeaf && firstLeaf.view instanceof NotebookLMSidebarView) {
+			firstLeaf.view.prefillPrompt(curI18n.explainSelectionPrompt(selectedText));
+		}
 	}
 
 	async activateView(): Promise<void> {

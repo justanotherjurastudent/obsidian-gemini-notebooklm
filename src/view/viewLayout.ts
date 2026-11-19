@@ -294,9 +294,7 @@ export function buildUI(host: NotebookViewHost): void {
 			host.openContextFilePicker();
 		}
 
-		promptInputEl.setCssProps({ '--nlm-ta-height': 'auto' });
-		const nextHeight = Math.min(120, promptInputEl.scrollHeight);
-		promptInputEl.setCssProps({ '--nlm-ta-height': `${nextHeight}px` });
+		resizePromptInput(promptInputEl);
 	});
 
 	promptInputEl.addEventListener('keydown', (e) => {
@@ -408,6 +406,13 @@ export function setStatusBanner(
 		bannerEl.createSpan({ cls: 'nlm-status-spinner' });
 		bannerEl.createSpan({ text });
 	}
+}
+
+/** Adjusts the prompt textarea height to fit its content up to 120px. */
+export function resizePromptInput(promptInputEl: HTMLTextAreaElement): void {
+	promptInputEl.setCssProps({ '--nlm-ta-height': 'auto' });
+	const nextHeight = Math.min(120, promptInputEl.scrollHeight);
+	promptInputEl.setCssProps({ '--nlm-ta-height': `${nextHeight}px` });
 }
 
 export function renderNotebookSelect(host: NotebookViewHost): void {

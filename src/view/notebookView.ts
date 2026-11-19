@@ -39,6 +39,7 @@ import {
 	buildUI,
 	renderNotebookSelect,
 	renderOnboardingBanner,
+	resizePromptInput,
 	setStatusBanner,
 } from './viewLayout';
 
@@ -185,6 +186,18 @@ export class NotebookLMSidebarView extends ItemView implements NotebookViewHost 
 
 	setStatusBanner(text: string | null): void {
 		setStatusBanner(this, text);
+	}
+
+	/** Inserts a prepared prompt into the chat input without submitting it. */
+	prefillPrompt(text: string): void {
+		const promptInputEl = this.dom.promptInputEl;
+		if (!promptInputEl) return;
+		const existing = promptInputEl.value.trimEnd();
+		promptInputEl.value = existing ? `${existing}\n\n${text}` : text;
+		resizePromptInput(promptInputEl);
+		promptInputEl.focus();
+		const end = promptInputEl.value.length;
+		promptInputEl.setSelectionRange(end, end);
 	}
 
 	expandStudioDrawer(): void {

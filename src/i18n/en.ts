@@ -89,6 +89,9 @@ export const EN_STRINGS: TranslationStrings = {
 	btnAddContextFileTooltip: 'Add another file to context via @',
 	promptPlaceholder: 'Ask your notebook... (Type @ to attach files)',
 	btnSendTooltip: 'Send question (Enter)',
+	menuExplainSelection: 'Explain in NotebookLM',
+	explainSelectionPrompt: (selection) =>
+		`Explain the following excerpt in the context of the file (respond in the language of the selected text):\n\n"${selection}"`,
 
 	noticeSelectNotebookFirst: 'Please select or create a notebook first.',
 	statusCreatingNotebook: (title) => `Creating notebook "${title}"...`,

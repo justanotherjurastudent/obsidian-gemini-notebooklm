@@ -87,6 +87,8 @@ export interface TranslationStrings {
 	btnAddContextFileTooltip: string;
 	promptPlaceholder: string;
 	btnSendTooltip: string;
+	menuExplainSelection: string;
+	explainSelectionPrompt: (selection: string) => string;
 
 	noticeSelectNotebookFirst: string;
 	statusCreatingNotebook: (title: string) => string;
