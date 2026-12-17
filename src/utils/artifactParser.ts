@@ -14,12 +14,13 @@ export function normalizeArtifactType(rawType: string): ArtifactType {
 		return 'slide_deck';
 	}
 	if (lower.includes('infographic')) return 'infographic';
+	if (lower.includes('comic')) return 'comic';
 	return 'report';
 }
 
 /**
  * Returns true if the raw studio artifact type from `nlm studio status`
- * corresponds to one of the 7 artifact types supported for vault download.
+ * corresponds to one of the artifact types supported for vault download.
  */
 export function isSupportedArtifactType(rawType: string): boolean {
 	const lower = (rawType || '').toLowerCase().trim();
@@ -35,6 +36,7 @@ export function isSupportedArtifactType(rawType: string): boolean {
 		lower.includes('deck') ||
 		lower.includes('presentation') ||
 		lower.includes('infographic') ||
+		lower.includes('comic') ||
 		lower.includes('report') ||
 		lower.includes('study_guide') ||
 		lower.includes('briefing') ||

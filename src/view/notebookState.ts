@@ -147,5 +147,7 @@ export function iconForArtifactType(type: ArtifactType): string {
 			return 'presentation';
 		case 'infographic':
 			return 'image';
+		case 'comic':
+			return 'book-open';
 	}
 }

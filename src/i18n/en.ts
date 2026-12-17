@@ -68,6 +68,7 @@ export const EN_STRINGS: TranslationStrings = {
 	artifactSavedPrefix: 'Saved:',
 	artifactFailed: 'Failed',
 	artifactGeneratingTo: (folder) => `Generating → target: ${folder || '/'}`,
+	artifactGeneratingRemote: 'Generating in NotebookLM',
 
 	chatEmptyTitle: 'Ready for your questions & artifacts',
 	chatEmptyDesc:
@@ -111,6 +112,8 @@ export const EN_STRINGS: TranslationStrings = {
 		`✨ ${typeLabel} started!\nIt will be downloaded automatically to "${
 			folder || '/'
 		}" once ready.`,
+	noticeArtifactStartedRemote: (typeLabel) =>
+		`✨ ${typeLabel} started!\nGenerating in NotebookLM (auto-download disabled).`,
 	noticeArtifactStartError: (msg) => `❌ Failed to start artifact: ${msg}`,
 	noticeConnectionError: (msg) => `NotebookLM connection error: ${msg}`,
 	noticeDownloadingArtifact: (fileName) =>
@@ -146,12 +149,43 @@ export const EN_STRINGS: TranslationStrings = {
 	optTypeMindmap: '🧠 Mind map (Mermaid diagram / JSON)',
 	optTypeSlides: '📊 Slide deck (PDF)',
 	optTypeInfographic: '🖼️ Infographic (PNG)',
+	optTypeComic: '🎨 Comic (PDF/PNG)',
+	studioComic: 'Comic',
 	modalAudioFormatName: 'Podcast format',
 	modalAudioFormatDesc: 'Style of the audio overview',
 	optAudioDeepDive: 'Deep dive (in-depth conversation)',
 	optAudioBrief: 'Brief (compact overview)',
 	optAudioCritique: 'Critique (critical review)',
 	optAudioDebate: 'Debate (two-sided debate)',
+	optAudioImmersive: 'Immersive (Beta · Show & soundscape)',
+	modalAudioMinutesName: 'Target duration (minutes)',
+	modalAudioMinutesDesc: 'Fixed target duration for Immersive Audio',
+	modalAudioArchetypeName: 'Archetype (optional)',
+	modalAudioArchetypePlaceholder: 'e.g. documentary, roundtable, late_night',
+	modalImmersiveShowsName: 'AI show suggestions',
+	modalImmersiveShowsDesc: 'Load suggested shows and lock show spec',
+	btnLoadImmersiveShows: 'Load show suggestions',
+	btnUseShowSpec: 'Use show',
+	noticeShowSpecSelected: (title) => `Show selected: ${title}`,
+	modalComicStyleName: 'Comic style',
+	optComicDefault: 'Default',
+	optComicWatercolor: 'Watercolor',
+	optComicKawaii: 'Kawaii',
+	optComicFantasy: 'Fantasy',
+	modalComicLengthName: 'Comic length',
+	optComicOnePage: 'One page',
+	optComicMedium: 'Medium',
+	optComicLong: 'Long',
+	modalComicOrientationName: 'Orientation',
+	optComicLandscape: 'Landscape',
+	optComicPortrait: 'Portrait',
+	modalDownloadFormatName: 'Download format',
+	optFormatPdf: 'PDF (default)',
+	optFormatPng: 'PNG images (per page)',
+	btnCopyShareLink: 'Copy link',
+	noticeShareLinkCopied: 'Artifact link copied to clipboard.',
+	noticeArtifactReadyRemote: (label) =>
+		`✅ Artifact ready in NotebookLM: ${label}`,
 	modalAudioLengthName: 'Length',
 	modalAudioLengthDesc: 'Target duration (Long ≈ 12–18 min)',
 	optLengthShort: 'Short (~5 min)',
@@ -221,6 +255,9 @@ export const EN_STRINGS: TranslationStrings = {
 	settingsAutoIncludeName: 'Include active note by default',
 	settingsAutoIncludeDesc:
 		'Automatically selects the currently open note as a context source in the sidebar.',
+	settingsAutoDownloadName: 'Automatically download completed artifacts',
+	settingsAutoDownloadDesc:
+		'Downloads completed artifacts into the vault automatically. When disabled, artifacts stay in NotebookLM and can be accessed via link or downloaded manually.',
 	settingsAutoLinkName: 'Automatically link downloaded artifacts in note',
 	settingsAutoLinkDesc:
 		'Appends a ![[Link]] at the end of the source note when an artifact finishes downloading.',

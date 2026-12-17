@@ -4,7 +4,9 @@ import * as os from 'os';
 import * as path from 'path';
 import {
 	ArtifactCreateOptions,
+	ArtifactDownloadFormat,
 	ArtifactType,
+	ImmersiveShowSuggestion,
 	NlmHealthStatus,
 	NotebookInfo,
 	QueryResult,
@@ -279,74 +281,115 @@ export class NlmBridge {
 	): Promise<{ artifact_id: string; status: string }> {
 		const args: string[] = [];
 		const focusText = options.focus?.trim();
+		let tempShowJsonPath: string | null = null;
 
-		switch (options.type) {
-			case 'audio':
-				args.push('audio', 'create', notebookId);
-				args.push('--format', options.audioFormat || 'deep_dive');
-				args.push('--length', options.audioLength || 'default');
-				if (options.language) args.push('--language', options.language);
-				if (focusText) args.push('--focus', focusText);
-				break;
-
-			case 'report': {
-				args.push('report', 'create', notebookId);
-				const chosenFormat = options.reportFormat || 'Study Guide';
-				if (focusText) {
-					args.push('--format', 'Create Your Own');
-					const fullPrompt =
-						chosenFormat === 'Create Your Own'
-							? focusText
-							: `Create a document in the style "${chosenFormat}". Focus: ${focusText}`;
-					args.push('--prompt', fullPrompt);
-				} else {
-					args.push('--format', chosenFormat);
+		try {
+			switch (options.type) {
+				case 'audio': {
+					args.push('audio', 'create', notebookId);
+					const fmt = options.audioFormat || 'deep_dive';
+					args.push('--format', fmt);
+					if (fmt === 'immersive') {
+						args.push('--minutes', String(options.audioMinutes || 10));
+						if (options.audioArchetype?.trim()) {
+							args.push('--archetype', options.audioArchetype.trim());
+						}
+						if (options.immersiveShowSpec) {
+							tempShowJsonPath = path.join(
+								os.tmpdir(),
+								`nlm-show-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`
+							);
+							fs.writeFileSync(
+								tempShowJsonPath,
+								JSON.stringify(options.immersiveShowSpec),
+								'utf-8'
+							);
+							args.push('--show-json', `@${tempShowJsonPath}`);
+						}
+					} else {
+						args.push('--length', options.audioLength || 'default');
+					}
+					if (options.language) args.push('--language', options.language);
+					if (focusText) args.push('--focus', focusText);
+					break;
 				}
-				if (options.language) args.push('--language', options.language);
-				break;
+
+				case 'report': {
+					args.push('report', 'create', notebookId);
+					const chosenFormat = options.reportFormat || 'Study Guide';
+					if (focusText) {
+						args.push('--format', 'Create Your Own');
+						const fullPrompt =
+							chosenFormat === 'Create Your Own'
+								? focusText
+								: `Create a document in the style "${chosenFormat}". Focus: ${focusText}`;
+						args.push('--prompt', fullPrompt);
+					} else {
+						args.push('--format', chosenFormat);
+					}
+					if (options.language) args.push('--language', options.language);
+					break;
+				}
+
+				case 'quiz':
+					args.push('quiz', 'create', notebookId);
+					args.push('--count', String(options.quizCount || 5));
+					args.push('--difficulty', String(options.quizDifficulty || 3));
+					if (focusText) args.push('--focus', focusText);
+					break;
+
+				case 'flashcards':
+					args.push('flashcards', 'create', notebookId);
+					args.push('--difficulty', options.flashcardsDifficulty || 'medium');
+					if (focusText) args.push('--focus', focusText);
+					break;
+
+				case 'mind_map':
+					args.push('mindmap', 'create', notebookId);
+					if (options.mindmapTitle || focusText) {
+						args.push('--title', options.mindmapTitle || focusText || 'Mind Map');
+					}
+					break;
+
+				case 'slide_deck':
+					args.push('slides', 'create', notebookId);
+					if (options.language) args.push('--language', options.language);
+					if (focusText) args.push('--focus', focusText);
+					break;
+
+				case 'infographic':
+					args.push('infographic', 'create', notebookId);
+					if (options.language) args.push('--language', options.language);
+					if (focusText) args.push('--focus', focusText);
+					break;
+
+				case 'comic':
+					args.push('comic', 'create', notebookId);
+					args.push('--style', options.comicStyle || 'default');
+					args.push('--length', options.comicLength || 'medium');
+					args.push('--orientation', options.comicOrientation || 'landscape');
+					if (options.language) args.push('--language', options.language);
+					if (focusText) args.push('--focus', focusText);
+					break;
 			}
 
-			case 'quiz':
-				args.push('quiz', 'create', notebookId);
-				args.push('--count', String(options.quizCount || 5));
-				args.push('--difficulty', String(options.quizDifficulty || 3));
-				if (focusText) args.push('--focus', focusText);
-				break;
+			if (options.sourceIds && options.sourceIds.length > 0) {
+				args.push('--source-ids', options.sourceIds.join(','));
+			}
 
-			case 'flashcards':
-				args.push('flashcards', 'create', notebookId);
-				args.push('--difficulty', options.flashcardsDifficulty || 'medium');
-				if (focusText) args.push('--focus', focusText);
-				break;
+			args.push('--confirm', '--json');
 
-			case 'mind_map':
-				args.push('mindmap', 'create', notebookId);
-				if (options.mindmapTitle || focusText) {
-					args.push('--title', options.mindmapTitle || focusText || 'Mind Map');
+			const out = await this.runNlm(args, 120000);
+			return this.parseJsonSafe<{ artifact_id: string; status: string }>(out);
+		} finally {
+			if (tempShowJsonPath && fs.existsSync(tempShowJsonPath)) {
+				try {
+					fs.unlinkSync(tempShowJsonPath);
+				} catch {
+					// Ignore temp file cleanup failure
 				}
-				break;
-
-			case 'slide_deck':
-				args.push('slides', 'create', notebookId);
-				if (options.language) args.push('--language', options.language);
-				if (focusText) args.push('--focus', focusText);
-				break;
-
-			case 'infographic':
-				args.push('infographic', 'create', notebookId);
-				if (options.language) args.push('--language', options.language);
-				if (focusText) args.push('--focus', focusText);
-				break;
+			}
 		}
-
-		if (options.sourceIds && options.sourceIds.length > 0) {
-			args.push('--source-ids', options.sourceIds.join(','));
-		}
-
-		args.push('--confirm', '--json');
-
-		const out = await this.runNlm(args, 120000);
-		return this.parseJsonSafe<{ artifact_id: string; status: string }>(out);
 	}
 
 	public async getStudioStatus(
@@ -373,11 +416,46 @@ export class NlmBridge {
 		);
 	}
 
+	public async getImmersiveShows(
+		notebookId: string
+	): Promise<ImmersiveShowSuggestion[]> {
+		const out = await this.runNlm(['audio', 'shows', notebookId, '--json'], 60000);
+		if (!out) return [];
+		const parsed = this.parseJsonSafe<
+			ImmersiveShowSuggestion[] | { shows?: ImmersiveShowSuggestion[] }
+		>(out);
+		return Array.isArray(parsed) ? parsed : parsed.shows || [];
+	}
+
+	public async getArtifactShareUrl(
+		notebookId: string,
+		artifactId: string
+	): Promise<string> {
+		try {
+			const out = await this.runNlm(
+				['share', 'status', notebookId, '--artifact-id', artifactId, '--json'],
+				30000
+			);
+			const parsed = this.parseJsonSafe<{
+				artifact_url?: string;
+				share_url?: string;
+				url?: string;
+			}>(out);
+			if (parsed.artifact_url || parsed.share_url || parsed.url) {
+				return parsed.artifact_url || parsed.share_url || parsed.url || '';
+			}
+		} catch {
+			// Fall back to canonical NotebookLM artifact route
+		}
+		return `https://notebooklm.google.com/notebook/${notebookId}/artifact/${artifactId}`;
+	}
+
 	public async downloadArtifact(
 		notebookId: string,
 		artifactId: string,
 		type: ArtifactType,
-		outputAbsPath: string
+		outputAbsPath: string,
+		format: ArtifactDownloadFormat = 'default'
 	): Promise<void> {
 		let subCmd = 'audio';
 		const extraArgs: string[] = [];
@@ -403,10 +481,20 @@ export class NlmBridge {
 				break;
 			case 'slide_deck':
 				subCmd = 'slide-deck';
+				if (format === 'png') {
+					extraArgs.push('--format', 'png');
+				}
 				extraArgs.push('--no-progress');
 				break;
 			case 'infographic':
 				subCmd = 'infographic';
+				extraArgs.push('--no-progress');
+				break;
+			case 'comic':
+				subCmd = 'comic';
+				if (format === 'png') {
+					extraArgs.push('--format', 'png');
+				}
 				extraArgs.push('--no-progress');
 				break;
 		}

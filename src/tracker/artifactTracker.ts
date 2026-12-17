@@ -1,5 +1,5 @@
 import { App, FileSystemAdapter, Notice, TFile, normalizePath } from 'obsidian';
-import { ArtifactJob, ArtifactType } from '../types';
+import { ArtifactDownloadFormat, ArtifactJob, ArtifactType } from '../types';
 import { NlmBridge } from '../bridge/nlmBridge';
 import { UILanguage, resolveUILanguage, t } from '../i18n';
 import { convertMindmapJsonToMarkdown } from '../utils/mindmapConverter';
@@ -21,6 +21,7 @@ export class ArtifactTracker {
 	private convertMindmap: () => boolean;
 	private getLang: () => UILanguage;
 	private registerIntervalFn: (id: number) => number;
+	private autoDownload: () => boolean;
 
 	constructor(
 		app: App,
@@ -30,7 +31,8 @@ export class ArtifactTracker {
 		autoInsertLink: () => boolean,
 		convertMindmap: () => boolean,
 		getLang: () => UILanguage,
-		registerIntervalFn: (id: number) => number = (id) => id
+		registerIntervalFn: (id: number) => number = (id) => id,
+		autoDownload: () => boolean = () => true
 	) {
 		this.app = app;
 		this.bridge = bridge;
@@ -40,6 +42,7 @@ export class ArtifactTracker {
 		this.convertMindmap = convertMindmap;
 		this.getLang = getLang;
 		this.registerIntervalFn = registerIntervalFn;
+		this.autoDownload = autoDownload;
 	}
 
 	public onUpdate(cb: () => void): () => void {
@@ -105,7 +108,10 @@ export class ArtifactTracker {
 		this.notifyUpdate();
 	}
 
-	public getExtensionForType(type: ArtifactType): string {
+	public getExtensionForType(
+		type: ArtifactType,
+		downloadFormat: ArtifactDownloadFormat = 'default'
+	): string {
 		switch (type) {
 			case 'audio':
 				return '.m4a';
@@ -116,7 +122,8 @@ export class ArtifactTracker {
 			case 'mind_map':
 				return this.convertMindmap() ? '.md' : '.json';
 			case 'slide_deck':
-				return '.pdf';
+			case 'comic':
+				return downloadFormat === 'png' ? '.png' : '.pdf';
 			case 'infographic':
 				return '.png';
 		}
@@ -138,6 +145,8 @@ export class ArtifactTracker {
 				return 'Slides';
 			case 'infographic':
 				return 'Infographic';
+			case 'comic':
+				return 'Comic';
 		}
 	}
 
@@ -160,7 +169,10 @@ export class ArtifactTracker {
 	public async checkPendingJobs(): Promise<void> {
 		if (this.isPolling) return;
 		const initialPending = this.getJobs().filter(
-			(j) => !j.downloaded && j.status !== 'failed'
+			(j) =>
+				!j.downloaded &&
+				j.status !== 'failed' &&
+				(this.autoDownload() || j.status !== 'completed')
 		);
 		if (initialPending.length === 0) return;
 
@@ -205,12 +217,35 @@ export class ArtifactTracker {
 							changed = true;
 							new Notice(i18n.noticeArtifactFailedRemote(liveJob.label));
 						} else if (normalizedStatus === 'completed' && !liveJob.downloaded) {
-							const ok = await this.downloadCompletedJob(liveJob);
-							if (ok) {
-								changed = true;
+							if (!this.autoDownload()) {
+								if (liveJob.status !== 'completed') {
+									liveJob.status = 'completed';
+									liveJob.remoteUrl =
+										remote.artifact_url ||
+										remote.url ||
+										`https://notebooklm.google.com/notebook/${liveJob.notebookId}/artifact/${liveJob.id}`;
+									changed = true;
+									new Notice(i18n.noticeArtifactReadyRemote(liveJob.label));
+									if (this.autoInsertLink() && liveJob.sourceNotePath && liveJob.remoteUrl) {
+										const abstractFile = this.app.vault.getAbstractFileByPath(
+											liveJob.sourceNotePath
+										);
+										if (abstractFile instanceof TFile) {
+											await this.app.vault.append(
+												abstractFile,
+												`\n\n[${liveJob.label}](${liveJob.remoteUrl})\n`
+											);
+										}
+									}
+								}
 							} else {
-								liveJob.status = 'processing';
-								changed = true;
+								const ok = await this.downloadCompletedJob(liveJob);
+								if (ok) {
+									changed = true;
+								} else {
+									liveJob.status = 'processing';
+									changed = true;
+								}
 							}
 						}
 					}
@@ -256,7 +291,10 @@ export class ArtifactTracker {
 		try {
 			const shouldConvertMindmap =
 				job.type === 'mind_map' && this.convertMindmap();
-			const ext = this.getExtensionForType(job.type);
+			const isMultiPng =
+				(job.type === 'slide_deck' || job.type === 'comic') &&
+				job.downloadFormat === 'png';
+			const ext = this.getExtensionForType(job.type, job.downloadFormat);
 			const typeLabel = this.getTypeLabel(job.type);
 			const baseNote = this.sanitizeFileName(job.sourceNoteName || 'NotebookLM');
 			const dateSuffix = this.formatLocalTimestamp(job.createdAt);
@@ -267,6 +305,66 @@ export class ArtifactTracker {
 				if (!folderExists) {
 					await adapter.mkdir(folderRel);
 				}
+			}
+
+			if (isMultiPng) {
+				let dirName = `${baseNote} - ${typeLabel} (${dateSuffix})`;
+				let relDirPath = normalizePath(
+					folderRel && folderRel !== '/' && folderRel !== '.'
+						? `${folderRel}/${dirName}`
+						: dirName
+				);
+				let dirCounter = 2;
+				while (await adapter.exists(relDirPath)) {
+					dirName = `${baseNote} - ${typeLabel} (${dateSuffix}_${dirCounter})`;
+					relDirPath = normalizePath(
+						folderRel && folderRel !== '/' && folderRel !== '.'
+							? `${folderRel}/${dirName}`
+							: dirName
+					);
+					dirCounter++;
+				}
+				await adapter.mkdir(relDirPath);
+				const dirAbsPath =
+					adapter instanceof FileSystemAdapter
+						? adapter.getFullPath(relDirPath)
+						: relDirPath;
+
+				new Notice(i18n.noticeDownloadingArtifact(dirName));
+				await this.bridge.downloadArtifact(
+					job.notebookId,
+					job.id,
+					job.type,
+					dirAbsPath,
+					'png'
+				);
+
+				const listed = await adapter.list(relDirPath);
+				const pngFiles = listed.files
+					.filter((f) => f.toLowerCase().endsWith('.png'))
+					.sort();
+				if (pngFiles.length === 0) {
+					await adapter.rmdir(relDirPath, true).catch(() => {});
+					throw new Error('No PNG files were downloaded');
+				}
+				job.downloaded = true;
+				job.status = 'completed';
+				job.error = undefined;
+				job.downloadedFilePath = pngFiles[0] || relDirPath;
+
+				new Notice(
+					i18n.noticeArtifactSaved(typeLabel, job.downloadedFilePath),
+					8000
+				);
+
+				if (this.autoInsertLink() && job.sourceNotePath) {
+					const abstractFile = this.app.vault.getAbstractFileByPath(job.sourceNotePath);
+					if (abstractFile instanceof TFile) {
+						const embeds = pngFiles.map((p) => `![[${p}]]`).join('\n');
+						await this.app.vault.append(abstractFile, `\n\n${embeds}\n`);
+					}
+				}
+				return true;
 			}
 
 			let fileName = `${baseNote} - ${typeLabel} (${dateSuffix})${ext}`;

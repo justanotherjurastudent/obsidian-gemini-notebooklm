@@ -232,6 +232,7 @@ export function buildUI(host: NotebookViewHost): void {
 		{ type: 'mind_map', label: i18n.studioMindmap },
 		{ type: 'slide_deck', label: i18n.studioSlides },
 		{ type: 'infographic', label: i18n.studioInfographic },
+		{ type: 'comic', label: i18n.studioComic },
 	];
 
 	for (const btnInfo of studioButtons) {

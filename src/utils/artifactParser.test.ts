@@ -17,10 +17,12 @@ void test('normalizeArtifactType and isSupportedArtifactType classify CLI and re
 	assert.equal(normalizeArtifactType('slide_deck'), 'slide_deck');
 	assert.equal(normalizeArtifactType('presentation'), 'slide_deck');
 	assert.equal(normalizeArtifactType('infographic'), 'infographic');
+	assert.equal(normalizeArtifactType('comic'), 'comic');
 	assert.equal(normalizeArtifactType('report'), 'report');
 	assert.equal(normalizeArtifactType('study_guide'), 'report');
 
 	assert.equal(isSupportedArtifactType('audio_overview'), true);
+	assert.equal(isSupportedArtifactType('comic'), true);
 	assert.equal(isSupportedArtifactType('mind_map'), true);
 	assert.equal(isSupportedArtifactType('report'), true);
 	assert.equal(isSupportedArtifactType('study_guide'), true);

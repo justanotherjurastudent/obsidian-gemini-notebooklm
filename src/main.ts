@@ -36,7 +36,8 @@ export default class NotebookLMPlugin extends Plugin {
 			() => this.settings.autoInsertLinkIntoNote,
 			() => this.settings.convertMindmapToMermaid,
 			() => this.settings.uiLanguage,
-			(id) => this.registerInterval(id)
+			(id) => this.registerInterval(id),
+			() => this.settings.autoDownloadArtifacts
 		);
 
 		this.registerView(

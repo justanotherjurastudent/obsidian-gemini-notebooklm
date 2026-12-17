@@ -46,20 +46,50 @@ export type ArtifactType =
 	| 'flashcards'
 	| 'mind_map'
 	| 'slide_deck'
-	| 'infographic';
+	| 'infographic'
+	| 'comic';
+
+export type AudioFormat =
+	| 'deep_dive'
+	| 'brief'
+	| 'critique'
+	| 'debate'
+	| 'immersive';
+
+export type ImmersiveMinutes = 5 | 10 | 20 | 30 | 40;
+export type ComicStyle = 'default' | 'watercolor' | 'kawaii' | 'fantasy';
+export type ComicLength = 'one_page' | 'medium' | 'long';
+export type ComicOrientation = 'landscape' | 'portrait';
+export type ArtifactDownloadFormat = 'default' | 'png';
+
+export interface ImmersiveShowSuggestion {
+	index?: number;
+	title: string;
+	description?: string;
+	archetype?: string;
+	archetype_id?: string;
+	show_spec?: Record<string, unknown>;
+}
 
 export interface ArtifactCreateOptions {
 	type: ArtifactType;
 	focus?: string;
 	language?: string;
 	targetFolderRel?: string;
-	audioFormat?: 'deep_dive' | 'brief' | 'critique' | 'debate';
+	audioFormat?: AudioFormat;
 	audioLength?: 'short' | 'default' | 'long';
+	audioMinutes?: ImmersiveMinutes;
+	audioArchetype?: string;
+	immersiveShowSpec?: Record<string, unknown>;
 	reportFormat?: 'Briefing Doc' | 'Study Guide' | 'Blog Post' | 'Create Your Own';
 	quizCount?: number;
 	quizDifficulty?: number;
 	flashcardsDifficulty?: 'easy' | 'medium' | 'hard';
 	mindmapTitle?: string;
+	comicStyle?: ComicStyle;
+	comicLength?: ComicLength;
+	comicOrientation?: ComicOrientation;
+	downloadFormat?: ArtifactDownloadFormat;
 	sourceIds?: string[];
 }
 
@@ -78,6 +108,8 @@ export interface ArtifactJob {
 	status: 'queued' | 'processing' | 'completed' | 'failed';
 	downloaded: boolean;
 	downloadedFilePath?: string;
+	downloadFormat?: ArtifactDownloadFormat;
+	remoteUrl?: string;
 	error?: string;
 }
 
@@ -90,10 +122,20 @@ export interface StudioArtifactStatus {
 	title?: string | null;
 	created_at?: string | null;
 	url?: string | null;
+	artifact_url?: string | null;
 	audio_url?: string | null;
+	audio_format?: string | null;
+	target_duration_minutes?: number | null;
+	archetype_id?: string | null;
+	show_description?: string | null;
+	speaker_descriptions?: unknown;
+	sound_direction?: string | null;
 	video_url?: string | null;
 	infographic_url?: string | null;
 	slide_deck_url?: string | null;
+	slide_deck_page_count?: number | null;
+	comic_url?: string | null;
+	comic_page_count?: number | null;
 	report_content?: string | null;
 	flashcard_count?: number | null;
 	duration_seconds?: number | null;
@@ -114,6 +156,7 @@ export interface NotebookLMPluginSettings {
 	defaultLanguage: string;
 	pollIntervalSeconds: number;
 	autoIncludeActiveNote: boolean;
+	autoDownloadArtifacts: boolean;
 	autoInsertLinkIntoNote: boolean;
 	convertMindmapToMermaid: boolean;
 	activeNotebookId: string;
@@ -133,6 +176,7 @@ export const DEFAULT_SETTINGS: NotebookLMPluginSettings = {
 	defaultLanguage: 'de',
 	pollIntervalSeconds: 15,
 	autoIncludeActiveNote: true,
+	autoDownloadArtifacts: true,
 	autoInsertLinkIntoNote: false,
 	convertMindmapToMermaid: true,
 	activeNotebookId: '',

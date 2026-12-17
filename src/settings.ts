@@ -189,6 +189,18 @@ export class NotebookLMSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName(i18n.settingsAutoDownloadName)
+			.setDesc(i18n.settingsAutoDownloadDesc)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.autoDownloadArtifacts)
+					.onChange(async (value) => {
+						this.plugin.settings.autoDownloadArtifacts = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
 			.setName(i18n.settingsAutoLinkName)
 			.setDesc(i18n.settingsAutoLinkDesc)
 			.addToggle((toggle) =>

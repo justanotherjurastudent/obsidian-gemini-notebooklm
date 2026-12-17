@@ -32,7 +32,10 @@ export function openArtifactModal(
 		host.plugin.settings.uiLanguage,
 		(options) => {
 			void startArtifactGeneration(host, options, folderInfo);
-		}
+		},
+		host.plugin.bridge,
+		host.plugin.settings.activeNotebookId,
+		host.plugin.settings.autoDownloadArtifacts
 	).open();
 }
 
@@ -83,11 +86,16 @@ export async function startArtifactGeneration(
 			createdAt: Date.now(),
 			status: 'queued',
 			downloaded: false,
+			downloadFormat: options.downloadFormat,
 		};
 
 		await host.plugin.tracker.addJob(job);
 		await host.loadStudioArtifactsForActiveNotebook();
-		new Notice(i18n.noticeArtifactStarted(typeLabel, chosenFolderRel));
+		new Notice(
+			host.plugin.settings.autoDownloadArtifacts
+				? i18n.noticeArtifactStarted(typeLabel, chosenFolderRel)
+				: i18n.noticeArtifactStartedRemote(typeLabel)
+		);
 	} catch (err: unknown) {
 		const msg = err instanceof Error ? err.message : String(err);
 		new Notice(i18n.noticeArtifactStartError(msg));

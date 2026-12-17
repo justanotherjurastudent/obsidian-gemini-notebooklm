@@ -561,7 +561,85 @@
 .nlm-studio-item-icon {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	color: var(--interactive-accent);
+	flex-shrink: 0;
+}
+
+button.nlm-studio-item-icon.is-playable {
+	position: relative;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 1px solid rgba(var(--interactive-accent-rgb), 0.35);
+	border-radius: 50%;
+	background: rgba(var(--interactive-accent-rgb), 0.12);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+button.nlm-studio-item-icon.is-playable .nlm-studio-icon-hover {
+	display: none;
+}
+
+button.nlm-studio-item-icon.is-playable:hover .nlm-studio-icon-base,
+button.nlm-studio-item-icon.is-playable:focus-visible .nlm-studio-icon-base,
+button.nlm-studio-item-icon.is-playable.is-playing .nlm-studio-icon-base {
+	display: none;
+}
+
+button.nlm-studio-item-icon.is-playable:hover .nlm-studio-icon-hover,
+button.nlm-studio-item-icon.is-playable:focus-visible .nlm-studio-icon-hover,
+button.nlm-studio-item-icon.is-playable.is-playing .nlm-studio-icon-hover {
+	display: inline-flex;
+}
+
+.nlm-immersive-shows-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 6px 0 10px;
+}
+
+.nlm-immersive-show-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+}
+
+.nlm-immersive-show-row.is-clickable {
+	cursor: pointer;
+}
+
+.nlm-immersive-show-row.is-clickable:hover {
+	border-color: var(--interactive-accent);
+}
+
+.nlm-immersive-show-row.is-selected {
+	border-color: var(--interactive-accent);
+	background: rgba(var(--interactive-accent-rgb), 0.12);
+}
+
+.nlm-immersive-show-info {
+	flex: 1;
+	min-width: 0;
+	font-size: 12px;
+}
+
+.nlm-immersive-show-desc {
+	font-size: 11px;
+	color: var(--text-muted);
+	margin-top: 2px;
+}
+
+.nlm-immersive-show-actions {
+	display: flex;
+	gap: 4px;
 	flex-shrink: 0;
 }
 

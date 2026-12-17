@@ -1,5 +1,15 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile } from 'obsidian';
-import { ArtifactCreateOptions, ArtifactType } from '../types';
+import {
+	ArtifactCreateOptions,
+	ArtifactDownloadFormat,
+	ArtifactType,
+	ComicLength,
+	ComicOrientation,
+	ComicStyle,
+	ImmersiveMinutes,
+	ImmersiveShowSuggestion,
+} from '../types';
+import { NlmBridge } from '../bridge/nlmBridge';
 import { UILanguage, t } from '../i18n';
 import { sanitizeVaultFolderPath } from '../utils/vaultFolder';
 import { FolderSuggest } from './folderSuggest';
@@ -129,6 +139,11 @@ export class ArtifactConfigModal extends Modal {
 	private onSubmit: (options: ArtifactCreateOptions) => void;
 	private folderSuggest: FolderSuggest | null = null;
 	private folderInputEl: HTMLInputElement | null = null;
+	private bridge?: NlmBridge;
+	private notebookId?: string;
+	private autoDownload: boolean;
+	private suggestedShows: ImmersiveShowSuggestion[] = [];
+	private selectedShowTitle = '';
 
 	constructor(
 		app: App,
@@ -136,21 +151,32 @@ export class ArtifactConfigModal extends Modal {
 		defaultLanguage: string,
 		defaultFolderRel: string,
 		uiLang: UILanguage,
-		onSubmit: (options: ArtifactCreateOptions) => void
+		onSubmit: (options: ArtifactCreateOptions) => void,
+		bridge?: NlmBridge,
+		notebookId?: string,
+		autoDownload = true
 	) {
 		super(app);
 		this.defaultFolderRel = defaultFolderRel;
 		this.uiLang = uiLang;
+		this.bridge = bridge;
+		this.notebookId = notebookId;
+		this.autoDownload = autoDownload;
 		this.options = {
 			type: initialType,
 			language: defaultLanguage || 'de',
 			targetFolderRel: defaultFolderRel,
 			audioFormat: 'deep_dive',
 			audioLength: 'long',
+			audioMinutes: 10,
 			reportFormat: 'Study Guide',
 			quizCount: 5,
 			quizDifficulty: 3,
 			flashcardsDifficulty: 'medium',
+			comicStyle: 'default',
+			comicLength: 'medium',
+			comicOrientation: 'landscape',
+			downloadFormat: 'default',
 			focus: '',
 		};
 		this.onSubmit = onSubmit;
@@ -184,30 +210,32 @@ export class ArtifactConfigModal extends Modal {
 			.setName(i18n.modalArtifactTitle)
 			.setHeading();
 
-		new Setting(contentEl)
-			.setName(i18n.modalTargetFolderName)
-			.setDesc(i18n.modalTargetFolderDesc)
-			.addText((text) => {
-				this.folderInputEl = text.inputEl;
-				text.setPlaceholder(i18n.modalTargetFolderPlaceholder)
-					.setValue(this.options.targetFolderRel ?? '')
-					.onChange((val) => {
-						this.options.targetFolderRel = sanitizeVaultFolderPath(val);
-					});
-				if (!deferFolderSuggest) {
-					this.folderSuggest = new FolderSuggest(this.app, text.inputEl);
-				}
-			})
-			.addExtraButton((btn) => {
-				btn.setIcon('rotate-ccw')
-					.setTooltip(i18n.btnResetToNoteFolder)
-					.onClick(() => {
-						this.options.targetFolderRel = this.defaultFolderRel;
-						if (this.folderInputEl) {
-							this.folderInputEl.value = this.defaultFolderRel;
-						}
-					});
-			});
+		if (this.autoDownload) {
+			new Setting(contentEl)
+				.setName(i18n.modalTargetFolderName)
+				.setDesc(i18n.modalTargetFolderDesc)
+				.addText((text) => {
+					this.folderInputEl = text.inputEl;
+					text.setPlaceholder(i18n.modalTargetFolderPlaceholder)
+						.setValue(this.options.targetFolderRel ?? '')
+						.onChange((val) => {
+							this.options.targetFolderRel = sanitizeVaultFolderPath(val);
+						});
+					if (!deferFolderSuggest) {
+						this.folderSuggest = new FolderSuggest(this.app, text.inputEl);
+					}
+				})
+				.addExtraButton((btn) => {
+					btn.setIcon('rotate-ccw')
+						.setTooltip(i18n.btnResetToNoteFolder)
+						.onClick(() => {
+							this.options.targetFolderRel = this.defaultFolderRel;
+							if (this.folderInputEl) {
+								this.folderInputEl.value = this.defaultFolderRel;
+							}
+						});
+				});
+		}
 
 		new Setting(contentEl)
 			.setName(i18n.modalArtifactTypeName)
@@ -220,6 +248,7 @@ export class ArtifactConfigModal extends Modal {
 					.addOption('mind_map', i18n.optTypeMindmap)
 					.addOption('slide_deck', i18n.optTypeSlides)
 					.addOption('infographic', i18n.optTypeInfographic)
+					.addOption('comic', i18n.optTypeComic)
 					.setValue(this.options.type)
 					.onChange((val) => {
 						this.options.type = val as ArtifactType;
@@ -236,24 +265,148 @@ export class ArtifactConfigModal extends Modal {
 						.addOption('brief', i18n.optAudioBrief)
 						.addOption('critique', i18n.optAudioCritique)
 						.addOption('debate', i18n.optAudioDebate)
+						.addOption('immersive', i18n.optAudioImmersive)
 						.setValue(this.options.audioFormat || 'deep_dive')
 						.onChange((val) => {
 							this.options.audioFormat = val as ArtifactCreateOptions['audioFormat'];
+							this.render();
 						});
 				});
 
-			new Setting(contentEl)
-				.setName(i18n.modalAudioLengthName)
-				.setDesc(i18n.modalAudioLengthDesc)
-				.addDropdown((dd) => {
-					dd.addOption('short', i18n.optLengthShort)
-						.addOption('default', i18n.optLengthDefault)
-						.addOption('long', i18n.optLengthLong)
-						.setValue(this.options.audioLength || 'long')
-						.onChange((val) => {
-							this.options.audioLength = val as ArtifactCreateOptions['audioLength'];
+			if (this.options.audioFormat === 'immersive') {
+				new Setting(contentEl)
+					.setName(i18n.modalAudioMinutesName)
+					.setDesc(i18n.modalAudioMinutesDesc)
+					.addDropdown((dd) => {
+						for (const mins of [5, 10, 20, 30, 40]) {
+							dd.addOption(String(mins), `${mins} min`);
+						}
+						dd.setValue(String(this.options.audioMinutes || 10))
+							.onChange((val) => {
+								this.options.audioMinutes = Number(val) as ImmersiveMinutes;
+							});
+					});
+
+				new Setting(contentEl)
+					.setName(i18n.modalAudioArchetypeName)
+					.addText((text) => {
+						text.setPlaceholder(i18n.modalAudioArchetypePlaceholder)
+							.setValue(this.options.audioArchetype || '')
+							.onChange((val) => {
+								this.options.audioArchetype = val;
+							});
+					});
+
+				if (this.bridge && this.notebookId) {
+					const bridge = this.bridge;
+					const nbId = this.notebookId;
+					const showsSetting = new Setting(contentEl)
+						.setName(i18n.modalImmersiveShowsName)
+						.setDesc(
+							this.selectedShowTitle
+								? i18n.noticeShowSpecSelected(this.selectedShowTitle)
+								: i18n.modalImmersiveShowsDesc
+						);
+					const showsContainer = contentEl.createDiv();
+
+					const renderShows = (): void => {
+						showsSetting.setDesc(
+							this.selectedShowTitle
+								? i18n.noticeShowSpecSelected(this.selectedShowTitle)
+								: i18n.modalImmersiveShowsDesc
+						);
+						showsContainer.empty();
+
+						if (this.suggestedShows.length > 0) {
+							const listEl = showsContainer.createDiv({
+								cls: 'nlm-immersive-shows-list',
+							});
+							this.suggestedShows.forEach((show) => {
+								const isSelected = this.selectedShowTitle === show.title;
+								const row = listEl.createDiv({
+									cls: `nlm-immersive-show-row is-clickable ${isSelected ? 'is-selected' : ''}`,
+									attr: { role: 'button', tabindex: '0' },
+								});
+								const info = row.createDiv({ cls: 'nlm-immersive-show-info' });
+								info.createEl('strong', { text: show.title });
+								if (show.description) {
+									info.createDiv({
+										cls: 'nlm-immersive-show-desc',
+										text: show.description,
+									});
+								}
+								const btns = row.createDiv({ cls: 'nlm-immersive-show-actions' });
+								const useBtn = btns.createEl('button', {
+									text: isSelected ? `✓ ${i18n.btnUseShowSpec}` : i18n.btnUseShowSpec,
+									cls: isSelected ? 'mod-cta' : '',
+								});
+
+								const toggleSelect = (): void => {
+									if (this.selectedShowTitle === show.title) {
+										this.options.immersiveShowSpec = undefined;
+										this.selectedShowTitle = '';
+									} else {
+										this.options.immersiveShowSpec =
+											show.show_spec ??
+											(show as unknown as Record<string, unknown>);
+										this.selectedShowTitle = show.title;
+									}
+									renderShows();
+								};
+
+								row.addEventListener('click', toggleSelect);
+								row.addEventListener('keydown', (e) => {
+									if (e.key === 'Enter' || e.key === ' ') {
+										e.preventDefault();
+										toggleSelect();
+									}
+								});
+								useBtn.addEventListener('click', (e) => {
+									e.stopPropagation();
+									toggleSelect();
+								});
+							});
+						}
+					};
+
+					showsSetting.addButton((btn) => {
+						btn.setButtonText(i18n.btnLoadImmersiveShows).onClick(() => {
+							void (async () => {
+								btn.setDisabled(true);
+								btn.setButtonText('⏳ ...');
+								try {
+									this.suggestedShows = await bridge.getImmersiveShows(nbId);
+									if (!this.contentEl.isConnected) return;
+									renderShows();
+								} catch (err) {
+									if (!this.contentEl.isConnected) return;
+									new Notice(err instanceof Error ? err.message : String(err));
+								} finally {
+									if (this.contentEl.isConnected) {
+										btn.setDisabled(false);
+										btn.setButtonText(i18n.btnLoadImmersiveShows);
+									}
+								}
+							})();
 						});
-				});
+					});
+
+					renderShows();
+				}
+			} else {
+				new Setting(contentEl)
+					.setName(i18n.modalAudioLengthName)
+					.setDesc(i18n.modalAudioLengthDesc)
+					.addDropdown((dd) => {
+						dd.addOption('short', i18n.optLengthShort)
+							.addOption('default', i18n.optLengthDefault)
+							.addOption('long', i18n.optLengthLong)
+							.setValue(this.options.audioLength || 'long')
+							.onChange((val) => {
+								this.options.audioLength = val as ArtifactCreateOptions['audioLength'];
+							});
+					});
+			}
 		}
 
 		if (this.options.type === 'report') {
@@ -312,11 +465,63 @@ export class ArtifactConfigModal extends Modal {
 				});
 		}
 
+		if (this.options.type === 'comic') {
+			new Setting(contentEl)
+				.setName(i18n.modalComicStyleName)
+				.addDropdown((dd) => {
+					dd.addOption('default', i18n.optComicDefault)
+						.addOption('watercolor', i18n.optComicWatercolor)
+						.addOption('kawaii', i18n.optComicKawaii)
+						.addOption('fantasy', i18n.optComicFantasy)
+						.setValue(this.options.comicStyle || 'default')
+						.onChange((val) => {
+							this.options.comicStyle = val as ComicStyle;
+						});
+				});
+
+			new Setting(contentEl)
+				.setName(i18n.modalComicLengthName)
+				.addDropdown((dd) => {
+					dd.addOption('one_page', i18n.optComicOnePage)
+						.addOption('medium', i18n.optComicMedium)
+						.addOption('long', i18n.optComicLong)
+						.setValue(this.options.comicLength || 'medium')
+						.onChange((val) => {
+							this.options.comicLength = val as ComicLength;
+						});
+				});
+
+			new Setting(contentEl)
+				.setName(i18n.modalComicOrientationName)
+				.addDropdown((dd) => {
+					dd.addOption('landscape', i18n.optComicLandscape)
+						.addOption('portrait', i18n.optComicPortrait)
+						.setValue(this.options.comicOrientation || 'landscape')
+						.onChange((val) => {
+							this.options.comicOrientation = val as ComicOrientation;
+						});
+				});
+		}
+
+		if (this.options.type === 'slide_deck' || this.options.type === 'comic') {
+			new Setting(contentEl)
+				.setName(i18n.modalDownloadFormatName)
+				.addDropdown((dd) => {
+					dd.addOption('default', i18n.optFormatPdf)
+						.addOption('png', i18n.optFormatPng)
+						.setValue(this.options.downloadFormat || 'default')
+						.onChange((val) => {
+							this.options.downloadFormat = val as ArtifactDownloadFormat;
+						});
+				});
+		}
+
 		if (
 			this.options.type === 'audio' ||
 			this.options.type === 'report' ||
 			this.options.type === 'slide_deck' ||
-			this.options.type === 'infographic'
+			this.options.type === 'infographic' ||
+			this.options.type === 'comic'
 		) {
 			const defaultLangCode = this.options.language || 'de';
 			new Setting(contentEl)

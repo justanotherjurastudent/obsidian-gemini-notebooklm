@@ -19,6 +19,27 @@ function safeRemoteMediaUrl(raw: string | null | undefined): string {
 	}
 }
 
+function formatAudioMeta(item: StudioArtifactStatus, fallbackLabel: string): string {
+	const formatLabels: Record<string, string> = {
+		deep_dive: 'Deep Dive',
+		brief: 'Brief',
+		critique: 'Critique',
+		debate: 'Debate',
+		immersive: 'Immersive',
+	};
+	const fmtKey = (item.audio_format || '').toLowerCase().trim();
+	const fmtLabel = formatLabels[fmtKey] || item.audio_format || fallbackLabel;
+	let durLabel = '';
+	if (item.duration_seconds && item.duration_seconds > 0) {
+		const mins = Math.floor(item.duration_seconds / 60);
+		const secs = Math.floor(item.duration_seconds % 60);
+		durLabel = `${mins}:${String(secs).padStart(2, '0')}`;
+	} else if (item.target_duration_minutes && item.target_duration_minutes > 0) {
+		durLabel = `${item.target_duration_minutes}m`;
+	}
+	return durLabel ? `${fmtLabel} · ${durLabel}` : fmtLabel;
+}
+
 export function expandStudioDrawer(host: NotebookViewHost): void {
 	host.state.isStudioDrawerExpanded = true;
 	host.dom.studioDrawerListEl?.removeClass('is-collapsed');
@@ -154,24 +175,65 @@ export function renderStudioDrawerList(host: NotebookViewHost): void {
 		});
 
 		const topRow = card.createDiv({ cls: 'nlm-studio-item-top' });
-		const iconSpan = topRow.createSpan({ cls: 'nlm-studio-item-icon' });
-		setIcon(iconSpan, iconForArtifactType(normType));
+		const isAudioPlayable =
+			isSupported && isCompleted && normType === 'audio' && isDownloaded;
+		const isPlayingThis = state.playingArtifactId === artId;
+		if (isAudioPlayable) {
+			const iconBtn = topRow.createEl('button', {
+				cls: `nlm-studio-item-icon is-playable ${isPlayingThis ? 'is-playing' : ''}`,
+				attr: {
+					'aria-label': isPlayingThis ? i18n.btnPauseArtifact : i18n.btnPlayArtifact,
+					title: isPlayingThis ? i18n.btnPauseArtifact : i18n.btnPlayArtifact,
+				},
+			});
+			const baseIcon = iconBtn.createSpan({ cls: 'nlm-studio-icon-base' });
+			setIcon(baseIcon, iconForArtifactType(normType));
+			const hoverIcon = iconBtn.createSpan({ cls: 'nlm-studio-icon-hover' });
+			setIcon(hoverIcon, isPlayingThis ? 'square' : 'play');
+			iconBtn.addEventListener('click', () => {
+				void (async () => {
+					if (state.playingArtifactId === artId) {
+						host.stopAudioPlayback();
+						host.renderStudioDrawerList();
+						return;
+					}
+					const localPath = matchingJob?.downloadedFilePath;
+					const hasLocal = localPath
+						? await host.app.vault.adapter.exists(localPath)
+						: false;
+					if (hasLocal) {
+						host.stopAudioPlayback();
+						state.playingArtifactId = artId;
+						host.renderStudioDrawerList();
+					}
+				})();
+			});
+		} else {
+			const iconSpan = topRow.createSpan({ cls: 'nlm-studio-item-icon' });
+			setIcon(iconSpan, iconForArtifactType(normType));
+		}
 
 		const titleText = item.title?.trim() || typeLabel;
+		const tooltipParts = [titleText];
+		if (item.show_description) tooltipParts.push(item.show_description);
+		if (item.sound_direction) tooltipParts.push(item.sound_direction);
+		if (item.custom_instructions) tooltipParts.push(item.custom_instructions);
+
 		topRow.createSpan({
 			text: titleText,
 			cls: 'nlm-studio-item-title',
 			attr: {
-				title: item.custom_instructions
-					? `${titleText}\n\n${item.custom_instructions}`
-					: titleText,
+				title: tooltipParts.join('\n\n'),
 			},
 		});
+
+		const completedBadgeLabel =
+			normType === 'audio' ? formatAudioMeta(item, typeLabel) : typeLabel;
 
 		const statusBadge = topRow.createSpan({
 			cls: `nlm-studio-status-pill is-${isCompleted ? 'completed' : isFailed ? 'failed' : 'running'}`,
 			text: isCompleted
-				? typeLabel
+				? completedBadgeLabel
 				: isFailed
 					? i18n.artifactFailed
 					: `⏳ ${i18n.artifactProcessing}`,
@@ -181,51 +243,6 @@ export function renderStudioDrawerList(host: NotebookViewHost): void {
 		}
 
 		const actionsRow = card.createDiv({ cls: 'nlm-studio-item-actions' });
-
-		// Play button for completed audio artifacts
-		if (isSupported && isCompleted && normType === 'audio') {
-			const isPlayingThis = state.playingArtifactId === artId;
-			const playBtn = actionsRow.createEl('button', {
-				cls: `nlm-studio-action-btn ${isPlayingThis ? 'is-active' : ''}`,
-				text: isPlayingThis
-					? `⏹ ${i18n.btnPauseArtifact}`
-					: `▶ ${i18n.btnPlayArtifact}`,
-			});
-			playBtn.disabled = isDownloadingThis;
-			playBtn.addEventListener('click', () => {
-				void (async () => {
-					if (state.playingArtifactId === artId) {
-						host.stopAudioPlayback();
-						host.renderStudioDrawerList();
-						return;
-					}
-					const currentNbId = host.plugin.settings.activeNotebookId;
-					playBtn.disabled = true;
-					try {
-						// Ensure downloaded locally so it plays reliably inside Obsidian without Google cookie CORS issues
-						const localRelPath = await importStudioArtifactToVault(
-							host,
-							item
-						);
-						if (
-							!state.isViewOpen ||
-							host.plugin.settings.activeNotebookId !== currentNbId
-						) {
-							return;
-						}
-						if (localRelPath) {
-							host.stopAudioPlayback();
-							state.playingArtifactId = artId;
-							host.renderStudioDrawerList();
-						}
-					} finally {
-						if (playBtn.isConnected) {
-							playBtn.disabled = host.plugin.tracker.isDownloading(artId);
-						}
-					}
-				})();
-			});
-		}
 
 		// Download / Open in Vault button for all completed supported artifacts
 		if (isSupported && isCompleted) {
@@ -302,6 +319,37 @@ export function renderStudioDrawerList(host: NotebookViewHost): void {
 					})();
 				});
 			}
+		}
+
+		// Copy direct share link button for completed artifacts
+		if (isCompleted) {
+			const copyLinkBtn = actionsRow.createEl('button', {
+				cls: 'nlm-studio-action-btn',
+				text: `🔗 ${i18n.btnCopyShareLink}`,
+			});
+			copyLinkBtn.addEventListener('click', () => {
+				void (async () => {
+					const nbId = host.plugin.settings.activeNotebookId;
+					if (!nbId) return;
+					copyLinkBtn.disabled = true;
+					try {
+						const url =
+							item.artifact_url ||
+							item.url ||
+							(await host.plugin.bridge.getArtifactShareUrl(nbId, artId));
+						if (url) {
+							const safeTitle = titleText.replace(/[[\]]/g, '');
+							const mdLink = `[${safeTitle}. ${completedBadgeLabel}](${url})`;
+							await navigator.clipboard.writeText(mdLink);
+							new Notice(i18n.noticeShareLinkCopied);
+						}
+					} finally {
+						if (copyLinkBtn.isConnected) {
+							copyLinkBtn.disabled = false;
+						}
+					}
+				})();
+			});
 		}
 
 		// Delete from NotebookLM studio button

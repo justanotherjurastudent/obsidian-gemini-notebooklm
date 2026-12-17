@@ -113,7 +113,9 @@ export function renderArtifactsPanel(host: NotebookViewHost): void {
 			});
 		} else {
 			subRow.createSpan({
-				text: i18n.artifactGeneratingTo(job.targetFolderRel),
+				text: host.plugin.settings.autoDownloadArtifacts
+					? i18n.artifactGeneratingTo(job.targetFolderRel)
+					: i18n.artifactGeneratingRemote,
 				cls: 'nlm-artifact-pending-info',
 			});
 		}
@@ -197,7 +199,9 @@ export async function detectAndTrackChatArtifacts(
 				host.renderStudioDrawerList();
 			} else {
 				new Notice(
-					i18n.noticeArtifactStarted(typeLabel, chosenFolderRel)
+					host.plugin.settings.autoDownloadArtifacts
+						? i18n.noticeArtifactStarted(typeLabel, chosenFolderRel)
+						: i18n.noticeArtifactStartedRemote(typeLabel)
 				);
 			}
 		}
