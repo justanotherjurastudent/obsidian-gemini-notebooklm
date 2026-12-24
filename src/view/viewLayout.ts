@@ -379,11 +379,26 @@ export function renderOnboardingBanner(host: NotebookViewHost): void {
 			cls: 'nlm-onboarding-btn mod-cta',
 			text: i18n.btnRunLogin,
 		});
+		let isLoggingIn = false;
 		loginBtn.addEventListener('click', () => {
+			if (isLoggingIn) return;
+			isLoggingIn = true;
+			loginBtn.disabled = true;
 			let loginFailed = false;
-			host.plugin.bridge.launchBrowserLogin((err) => {
-				loginFailed = true;
-				new Notice(i18n.noticeConnectionError(err.message));
+			host.plugin.bridge.launchBrowserLogin({
+				switchAccount: false,
+				onError: (err) => {
+					loginFailed = true;
+					isLoggingIn = false;
+					loginBtn.disabled = false;
+					new Notice(i18n.noticeConnectionError(err.message), 10000);
+				},
+				onSuccess: () => {
+					isLoggingIn = false;
+					loginBtn.disabled = false;
+					new Notice(i18n.noticeLoginCompleted);
+					void host.loadNotebooksAndSources();
+				},
 			});
 			if (!loginFailed) {
 				new Notice(i18n.noticeLoginStarted, 8000);

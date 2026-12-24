@@ -237,8 +237,12 @@ export const DE_STRINGS: TranslationStrings = {
 	btnCheckConnection: 'Verbindung prüfen',
 	btnAutoDetectPath: 'Pfad automatisch erkennen',
 	btnLoginBrowser: 'Im Browser anmelden (nlm login)',
+	btnSwitchAccount: 'Konto wechseln (nlm login)',
+	btnSignOut: 'Abmelden',
 	noticeLoginStarted:
 		'Browser-Login (nlm login) wurde gestartet. Bitte schließe die Anmeldung im geöffneten Browserfenster ab.',
+	noticeLoginCompleted: 'NotebookLM-Anmeldung abgeschlossen.',
+	noticeSignedOut: 'Von NotebookLM abgemeldet.',
 	noticePathDetected: (p) => `✅ nlm gefunden unter: ${p}`,
 	noticePathNotFound: '⚠️ nlm konnte nicht automatisch im System gefunden werden.',
 

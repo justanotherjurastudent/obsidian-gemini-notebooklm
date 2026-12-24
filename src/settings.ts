@@ -60,11 +60,28 @@ export class NotebookLMSettingTab extends PluginSettingTab {
 			text: i18n.settingsStatusChecking,
 		});
 
+		let isAuthenticated = false;
+		let activeProfile = 'default';
+		let justSignedOut = false;
+		let isAuthBusy = false;
+		let loginBtn: HTMLButtonElement | null = null;
+		let signOutBtn: HTMLButtonElement | null = null;
+
 		const updateStatusBox = async (): Promise<void> => {
 			statusBox.removeClass('is-ok', 'is-warn', 'is-error');
 			statusBox.addClass('is-checking');
 			statusBox.setText(i18n.settingsStatusChecking);
 			const health = await this.plugin.bridge.checkHealth();
+			isAuthenticated = health.installed && health.authenticated;
+			activeProfile = health.profile || 'default';
+			if (loginBtn) {
+				loginBtn.setText(
+					isAuthenticated ? i18n.btnSwitchAccount : i18n.btnLoginBrowser
+				);
+			}
+			if (signOutBtn) {
+				signOutBtn.hidden = !isAuthenticated;
+			}
 			statusBox.removeClass('is-checking');
 			if (!health.installed) {
 				statusBox.addClass('is-error');
@@ -79,8 +96,6 @@ export class NotebookLMSettingTab extends PluginSettingTab {
 				);
 			}
 		};
-
-		void updateStatusBox();
 
 		const actionsRow = guideCard.createDiv({ cls: 'nlm-settings-actions-row' });
 
@@ -113,20 +128,72 @@ export class NotebookLMSettingTab extends PluginSettingTab {
 			})();
 		});
 
-		const loginBtn = actionsRow.createEl('button', {
+		loginBtn = actionsRow.createEl('button', {
 			text: i18n.btnLoginBrowser,
 			cls: 'mod-cta',
 		});
-		loginBtn.addEventListener('click', () => {
+		signOutBtn = actionsRow.createEl('button', {
+			text: i18n.btnSignOut,
+		});
+		signOutBtn.hidden = true;
+
+		const activeLoginBtn = loginBtn;
+		const activeSignOutBtn = signOutBtn;
+
+		activeLoginBtn.addEventListener('click', () => {
+			if (isAuthBusy) return;
+			isAuthBusy = true;
+			activeLoginBtn.disabled = true;
+			activeSignOutBtn.disabled = true;
 			let loginFailed = false;
-			this.plugin.bridge.launchBrowserLogin((err) => {
-				loginFailed = true;
-				new Notice(i18n.noticeConnectionError(err.message));
+			this.plugin.bridge.launchBrowserLogin({
+				switchAccount: isAuthenticated || justSignedOut,
+				onError: (err) => {
+					loginFailed = true;
+					isAuthBusy = false;
+					activeLoginBtn.disabled = false;
+					activeSignOutBtn.disabled = false;
+					new Notice(i18n.noticeConnectionError(err.message), 10000);
+				},
+				onSuccess: () => {
+					isAuthBusy = false;
+					justSignedOut = false;
+					activeLoginBtn.disabled = false;
+					activeSignOutBtn.disabled = false;
+					new Notice(i18n.noticeLoginCompleted);
+					void updateStatusBox();
+					this.plugin.reloadOpenViews();
+				},
 			});
 			if (!loginFailed) {
 				new Notice(i18n.noticeLoginStarted, 8000);
 			}
 		});
+
+		activeSignOutBtn.addEventListener('click', () => {
+			if (isAuthBusy) return;
+			void (async () => {
+				isAuthBusy = true;
+				activeLoginBtn.disabled = true;
+				activeSignOutBtn.disabled = true;
+				try {
+					await this.plugin.bridge.signOut(activeProfile);
+					justSignedOut = true;
+					new Notice(i18n.noticeSignedOut);
+					await updateStatusBox();
+					this.plugin.reloadOpenViews();
+				} catch (err: unknown) {
+					const msg = err instanceof Error ? err.message : String(err);
+					new Notice(i18n.noticeConnectionError(msg), 10000);
+				} finally {
+					isAuthBusy = false;
+					activeLoginBtn.disabled = false;
+					activeSignOutBtn.disabled = false;
+				}
+			})();
+		});
+
+		void updateStatusBox();
 
 		new Setting(containerEl)
 			.setName(i18n.settingsHeadingGeneral)

@@ -147,6 +147,7 @@ export interface NlmHealthStatus {
 	authenticated: boolean;
 	version: string;
 	account: string;
+	profile?: string;
 	resolvedPath: string;
 }
 
