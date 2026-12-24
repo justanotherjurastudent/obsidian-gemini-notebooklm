@@ -14,6 +14,20 @@ import {
 	StudioArtifactStatus,
 } from '../types';
 
+import {
+	appendBoundedTail,
+	buildLoginArgs,
+	buildSignOutArgs,
+	formatLoginError,
+	parseDoctorHealth,
+} from '../utils/loginProcess';
+
+export interface BrowserLoginOptions {
+	switchAccount?: boolean;
+	onError?: (err: Error) => void;
+	onSuccess?: () => void;
+}
+
 interface ExecFileResult {
 	stdout: string;
 	stderr: string;
@@ -23,7 +37,7 @@ interface ExecFileResult {
  * The nlm CLI only needs these to boot. Spreading process.env would hand every
  * secret in Obsidian's environment (tokens, cloud keys) to a third-party tool.
  */
-function buildChildEnv(): NodeJS.ProcessEnv {
+function buildChildEnv(includeGui = false): NodeJS.ProcessEnv {
 	const allowlist = [
 		'PATH',
 		'Path',
@@ -41,6 +55,21 @@ function buildChildEnv(): NodeJS.ProcessEnv {
 		'HTTPS_PROXY',
 		'NO_PROXY',
 	];
+	if (includeGui) {
+		allowlist.push(
+			'HOMEDRIVE',
+			'HOMEPATH',
+			'APPDATA',
+			'LOCALAPPDATA',
+			'PROGRAMFILES',
+			'PROGRAMFILES(X86)',
+			'DISPLAY',
+			'WAYLAND_DISPLAY',
+			'XDG_RUNTIME_DIR',
+			'DBUS_SESSION_BUS_ADDRESS',
+			'XAUTHORITY'
+		);
+	}
 	const env: NodeJS.ProcessEnv = {};
 	for (const key of allowlist) {
 		const value = process.env[key];
@@ -147,19 +176,14 @@ export class NlmBridge {
 		const exe = this.getEffectivePath();
 		try {
 			const out = await this.runNlm(['doctor'], 20000);
-			const versionMatch = /notebooklm-mcp-cli:\s*([^\r\n]+)/i.exec(out);
-			const accountMatch = /Account:\s*([^\r\n]+)/i.exec(out);
-			const cookiesMatch = /Cookies:\s*present/i.exec(out);
-
-			const version = versionMatch?.[1]?.trim() || 'installed';
-			const account = accountMatch?.[1]?.trim() || '';
-			const authenticated = Boolean(cookiesMatch || (account && account !== 'none'));
+			const parsed = parseDoctorHealth(out);
 
 			return {
 				installed: true,
-				authenticated,
-				version,
-				account: account || 'Google Account',
+				authenticated: parsed.authenticated,
+				version: parsed.version,
+				account: parsed.account,
+				profile: parsed.profile,
 				resolvedPath: exe,
 			};
 		} catch {
@@ -168,33 +192,73 @@ export class NlmBridge {
 				authenticated: false,
 				version: '',
 				account: '',
+				profile: 'default',
 				resolvedPath: exe,
 			};
 		}
 	}
 
-	public launchBrowserLogin(onError?: (err: Error) => void): void {
-		const exe = this.getEffectivePath();
-		const child = spawn(exe, ['login'], {
-			detached: true,
-			stdio: 'ignore',
-			windowsHide: false,
-		});
-		child.on('error', (err) => {
-			console.error('Failed to launch nlm login:', err);
-			onError?.(err);
-		});
-		child.unref();
+	public async signOut(profile = 'default'): Promise<void> {
+		await this.runNlm(buildSignOutArgs(profile), 30000, true);
 	}
 
-	private async runNlm(args: string[], timeoutMs = 180000): Promise<string> {
+	public launchBrowserLogin(options?: BrowserLoginOptions): void {
+		const exe = this.getEffectivePath();
+		const args = buildLoginArgs({ switchAccount: options?.switchAccount });
+		// Use piped stdio with closed stdin so Python's isatty() returns false on
+		// Windows as well (where stdio: 'ignore' attaches NUL, a char device that
+		// triggers interactive prompts and exits immediately with EOF).
+		const child = spawn(exe, args, {
+			detached: false,
+			stdio: ['pipe', 'pipe', 'pipe'],
+			windowsHide: true,
+			env: buildChildEnv(true),
+		});
+		child.stdin?.end();
+
+		let stdout = '';
+		let stderr = '';
+		let settled = false;
+
+		child.stdout?.on('data', (chunk: Buffer | string) => {
+			stdout = appendBoundedTail(stdout, String(chunk));
+		});
+		child.stderr?.on('data', (chunk: Buffer | string) => {
+			stderr = appendBoundedTail(stderr, String(chunk));
+		});
+
+		child.on('error', (err) => {
+			if (settled) return;
+			settled = true;
+			console.error('Failed to launch nlm login:', err);
+			options?.onError?.(err);
+		});
+
+		child.on('close', (code) => {
+			if (settled) return;
+			settled = true;
+			if (code === 0) {
+				options?.onSuccess?.();
+			} else {
+				const err = new Error(formatLoginError(stderr, stdout, code));
+				console.error('nlm login failed:', err);
+				options?.onError?.(err);
+			}
+		});
+	}
+
+	private async runNlm(
+		args: string[],
+		timeoutMs = 180000,
+		includeGui = false
+	): Promise<string> {
 		const exe = this.getEffectivePath();
 		try {
 			const { stdout } = await runExecFile(exe, args, {
 				timeout: timeoutMs,
 				maxBuffer: 25 * 1024 * 1024,
 				windowsHide: true,
-				env: buildChildEnv(),
+				env: buildChildEnv(includeGui),
 			});
 			return stdout.trim();
 		} catch (err: unknown) {

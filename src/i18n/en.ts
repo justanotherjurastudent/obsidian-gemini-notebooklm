@@ -235,8 +235,12 @@ export const EN_STRINGS: TranslationStrings = {
 	btnCheckConnection: 'Test connection',
 	btnAutoDetectPath: 'Auto-detect path',
 	btnLoginBrowser: 'Sign in via browser (nlm login)',
+	btnSwitchAccount: 'Switch account (nlm login)',
+	btnSignOut: 'Sign out',
 	noticeLoginStarted:
 		'Browser login (nlm login) launched. Please complete sign-in in the opened browser window.',
+	noticeLoginCompleted: 'NotebookLM sign-in completed.',
+	noticeSignedOut: 'Signed out from NotebookLM.',
 	noticePathDetected: (p) => `✅ Found nlm at: ${p}`,
 	noticePathNotFound: '⚠️ Could not automatically find nlm on this system.',
 

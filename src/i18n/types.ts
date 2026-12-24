@@ -212,7 +212,11 @@ export interface TranslationStrings {
 	btnCheckConnection: string;
 	btnAutoDetectPath: string;
 	btnLoginBrowser: string;
+	btnSwitchAccount: string;
+	btnSignOut: string;
 	noticeLoginStarted: string;
+	noticeLoginCompleted: string;
+	noticeSignedOut: string;
 	noticePathDetected: (detectedPath: string) => string;
 	noticePathNotFound: string;
 

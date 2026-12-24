@@ -143,6 +143,15 @@ export default class NotebookLMPlugin extends Plugin {
 		}
 	}
 
+	public reloadOpenViews(): void {
+		const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_NOTEBOOKLM);
+		for (const leaf of leaves) {
+			if (leaf.view instanceof NotebookLMSidebarView) {
+				void leaf.view.loadNotebooksAndSources();
+			}
+		}
+	}
+
 	public openPluginSettings(): void {
 		const appWithSetting = this.app as unknown as {
 			setting?: {
